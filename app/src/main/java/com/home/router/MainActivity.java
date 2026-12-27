@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
             {"line", "الخط", "Systeminfo", "waninfo"},
             {"devices", "الأجهزة", "MainPage"},
             {"dns", "DNS", "addconfig", "application", "dnsconfiguration"},
+            {"login", "دخول"},
     };
 
     @Override
@@ -150,6 +151,8 @@ public class MainActivity extends Activity {
         screen.addView(strip);
         dashboard = new WebView(this);
         dashboard.getSettings().setTextZoom(100);
+        // للملف المحلي فقط: لعرض الأرقام المقروءة من الراوتر
+        dashboard.getSettings().setJavaScriptEnabled(true);
         dashboard.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -165,6 +168,28 @@ public class MainActivity extends Activity {
         frame.addView(dashboard);
         setContentView(frame);
         web.loadUrl(HOME);
+        dashboard.post(refreshStats);
+    }
+
+    private final Runnable refreshStats = new Runnable() {
+        @Override
+        public void run() {
+            String url = web.getUrl();
+            if (dashboard.getVisibility() == View.VISIBLE && url != null
+                    && HOST.equals(Uri.parse(url).getHost())) {
+                String js = readAsset("stats.js");
+                if (js != null) web.evaluateJavascript(js, result -> {
+                    if (result.startsWith("{")) dashboard.evaluateJavascript("setStats(" + result + ")", null);
+                });
+            }
+            dashboard.postDelayed(this, 3000);
+        }
+    };
+
+    @Override
+    protected void onDestroy() {
+        dashboard.removeCallbacks(refreshStats);
+        super.onDestroy();
     }
 
     @Override
@@ -188,8 +213,19 @@ public class MainActivity extends Activity {
             dashboard.setVisibility(View.VISIBLE);
             return;
         }
-        dashboard.setVisibility(View.GONE);
         String url = web.getUrl();
+        if (shortcut[0].equals("login")) {
+            if (url != null && url.contains("/index.asp")) {
+                // مسجل بالفعل: نعود للصفحة الرئيسية للراوتر
+                dashboard.setVisibility(View.GONE);
+                web.evaluateJavascript(readAsset("nav.js").trim() + "([\"MainPage\"])", null);
+            } else {
+                dashboard.setVisibility(View.GONE);
+                web.loadUrl(HOME);
+            }
+            return;
+        }
+        dashboard.setVisibility(View.GONE);
         if (url == null || !HOST.equals(Uri.parse(url).getHost())) {
             pending = shortcut;
             web.loadUrl(HOME);
