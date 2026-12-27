@@ -1,9 +1,13 @@
 package com.home.router;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.net.Uri;
+import android.net.http.SslError;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -39,6 +43,21 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onReceivedSslError(WebView v, SslErrorHandler handler, SslError error) {
+                // شهادة الراوتر غالبا ذاتية التوقيع: نسأل المستخدم، ولعنوان الراوتر فقط
+                if (!HOST.equals(Uri.parse(error.getUrl()).getHost())) {
+                    handler.cancel();
+                    return;
+                }
+                new AlertDialog.Builder(MainActivity.this)
+                        .setMessage("شهادة أمان الراوتر غير موثوقة. تأكد أنك على شبكة منزلك. هل تريد المتابعة؟")
+                        .setPositiveButton("متابعة", (d, w) -> handler.proceed())
+                        .setNegativeButton("إلغاء", (d, w) -> handler.cancel())
+                        .setOnCancelListener(d -> handler.cancel())
+                        .show();
+            }
+
+            @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (r.isForMainFrame()) v.loadUrl(OFFLINE);
             }
@@ -51,13 +70,18 @@ public class MainActivity extends Activity {
     public boolean onCreateOptionsMenu(Menu menu) {
         menu.add(0, 1, 0, "الرئيسية");
         menu.add(0, 2, 1, "تحديث");
+        menu.add(0, 3, 2, "معلومات الصفحة");
         return true;
     }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == 1) web.loadUrl(HOME);
-        else web.reload();
+        else if (item.getItemId() == 2) web.reload();
+        else new AlertDialog.Builder(this)
+                .setMessage(web.getUrl() + "\n" + web.getTitle())
+                .setPositiveButton("تم", null)
+                .show();
         return true;
     }
 
