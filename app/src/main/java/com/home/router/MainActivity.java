@@ -22,10 +22,14 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONTokener;
 
 import java.io.InputStream;
@@ -39,6 +43,17 @@ public class MainActivity extends Activity {
     private static final String OFFLINE = "file:///android_asset/offline.html";
     private WebView web;
 
+    // اسم الزر ثم معرّفات عناصر القائمة في صفحة الراوتر بالترتيب
+    private static final String[][] SHORTCUTS = {
+            {"الرئيسية", "MainPage"},
+            {"واي فاي 2.4", "addconfig", "wlanconfig", "wlan2basic"},
+            {"واي فاي 5", "addconfig", "wlanconfig", "wlan5basic"},
+            {"حظر جهاز", "addconfig", "securityconfig", "wlanmacfilter"},
+            {"رقابة أبوية", "addconfig", "securityconfig", "parentalctrl"},
+            {"إدارة الجهاز", "addconfig", "maintaininfo", "fireware"},
+            {"معلومات", "Systeminfo", "deviceinfo"},
+    };
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -50,6 +65,8 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
+        // يمنع تداخل النص عند تكبير خط الهاتف
+        s.setTextZoom(100);
         // يعرض رسائل التأكيد التي تظهرها صفحة الراوتر
         final ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         web.setWebChromeClient(new WebChromeClient() {
@@ -90,7 +107,20 @@ public class MainActivity extends Activity {
         root.addView(web);
         root.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
-        setContentView(root);
+        LinearLayout buttons = new LinearLayout(this);
+        for (String[] shortcut : SHORTCUTS) {
+            Button button = new Button(this);
+            button.setText(shortcut[0]);
+            button.setOnClickListener(v -> openPage(shortcut));
+            buttons.addView(button);
+        }
+        HorizontalScrollView strip = new HorizontalScrollView(this);
+        strip.addView(buttons);
+        LinearLayout screen = new LinearLayout(this);
+        screen.setOrientation(LinearLayout.VERTICAL);
+        screen.addView(root, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        screen.addView(strip);
+        setContentView(screen);
         web.loadUrl(START);
     }
 
@@ -115,6 +145,31 @@ public class MainActivity extends Activity {
                 .setPositiveButton("تم", null)
                 .show();
         return true;
+    }
+
+    private void openPage(String[] shortcut) {
+        String url = web.getUrl();
+        if (url == null || !HOST.equals(Uri.parse(url).getHost())) {
+            web.loadUrl(HOME);
+            Toast.makeText(this, "سجل الدخول ثم اضغط الزر مرة أخرى", Toast.LENGTH_LONG).show();
+            return;
+        }
+        JSONArray ids = new JSONArray();
+        for (int i = 1; i < shortcut.length; i++) ids.put(shortcut[i]);
+        String js = readAsset("nav.js");
+        if (js == null) return;
+        web.evaluateJavascript(js.trim() + "(" + ids + ")", result -> {
+            if (!"true".equals(result))
+                Toast.makeText(this, "سجل الدخول إلى الراوتر أولا", Toast.LENGTH_LONG).show();
+        });
+    }
+
+    private String readAsset(String name) {
+        try (InputStream in = getAssets().open(name)) {
+            return new Scanner(in, StandardCharsets.UTF_8.name()).useDelimiter("\\A").next();
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private void copyStructure() {
