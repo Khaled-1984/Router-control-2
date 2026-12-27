@@ -2,11 +2,16 @@ package com.home.router;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -14,6 +19,8 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
 
 public class MainActivity extends Activity {
     private static final String HOST = "192.168.100.1";
@@ -34,7 +41,14 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
         // يعرض رسائل التأكيد التي تظهرها صفحة الراوتر
-        web.setWebChromeClient(new WebChromeClient());
+        final ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView v, int progress) {
+                bar.setProgress(progress);
+                bar.setVisibility(progress < 100 ? View.VISIBLE : View.GONE);
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -62,7 +76,11 @@ public class MainActivity extends Activity {
                 if (r.isForMainFrame()) v.loadUrl(OFFLINE);
             }
         });
-        setContentView(web);
+        FrameLayout root = new FrameLayout(this);
+        root.addView(web);
+        root.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        setContentView(root);
         web.loadUrl(START);
     }
 
@@ -71,6 +89,8 @@ public class MainActivity extends Activity {
         menu.add(0, 1, 0, "الرئيسية");
         menu.add(0, 2, 1, "تحديث");
         menu.add(0, 3, 2, "معلومات الصفحة");
+        menu.add(0, 4, 3, "إعدادات الواي فاي");
+        menu.add(0, 5, 4, "فتح في المتصفح");
         return true;
     }
 
@@ -78,11 +98,21 @@ public class MainActivity extends Activity {
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == 1) web.loadUrl(HOME);
         else if (item.getItemId() == 2) web.reload();
+        else if (item.getItemId() == 4) open(new Intent(Settings.ACTION_WIFI_SETTINGS));
+        else if (item.getItemId() == 5) open(new Intent(Intent.ACTION_VIEW, Uri.parse(HOME)));
         else new AlertDialog.Builder(this)
                 .setMessage(web.getUrl() + "\n" + web.getTitle())
                 .setPositiveButton("تم", null)
                 .show();
         return true;
+    }
+
+    private void open(Intent intent) {
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException ignored) {
+            // لا يوجد تطبيق يستطيع فتح هذا الطلب
+        }
     }
 
     @Override
