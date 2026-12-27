@@ -90,7 +90,6 @@ public class MainActivity extends Activity {
         menu.add(0, 2, 1, "تحديث");
         menu.add(0, 3, 2, "معلومات الصفحة");
         menu.add(0, 4, 3, "إعدادات الواي فاي");
-        menu.add(0, 5, 4, "فتح في المتصفح");
         return true;
     }
 
@@ -99,7 +98,6 @@ public class MainActivity extends Activity {
         if (item.getItemId() == 1) web.loadUrl(HOME);
         else if (item.getItemId() == 2) web.reload();
         else if (item.getItemId() == 4) open(new Intent(Settings.ACTION_WIFI_SETTINGS));
-        else if (item.getItemId() == 5) open(new Intent(Intent.ACTION_VIEW, Uri.parse(HOME)));
         else new AlertDialog.Builder(this)
                 .setMessage(web.getUrl() + "\n" + web.getTitle())
                 .setPositiveButton("تم", null)
