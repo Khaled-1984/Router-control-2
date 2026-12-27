@@ -1,14 +1,11 @@
 package com.home.router;
 
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Bundle;
-import android.util.TypedValue;
-import android.view.Gravity;
 import android.provider.Settings;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -22,11 +19,14 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
-import android.widget.TextView;
 import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.google.android.material.navigation.NavigationBarView;
 
 import org.json.JSONArray;
 
@@ -34,7 +34,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
 
-public class MainActivity extends Activity {
+public class MainActivity extends AppCompatActivity {
     private static final String HOST = "192.168.100.1";
     private static final String HOME = "http://" + HOST + "/";
     private static final String START = "file:///android_asset/start.html";
@@ -121,34 +121,23 @@ public class MainActivity extends Activity {
         root.addView(web);
         root.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
-        LinearLayout buttons = new LinearLayout(this);
-        final int[] icons = {R.drawable.ic_home, R.drawable.ic_wifi, R.drawable.ic_wifi5, R.drawable.ic_block,
-                R.drawable.ic_shield, R.drawable.ic_manage, R.drawable.ic_info};
-        float dp = getResources().getDisplayMetrics().density;
-        for (int i = 0; i < icons.length; i++) {
-            final String[] shortcut = SHORTCUTS[i];
-            TextView button = new TextView(this);
-            button.setText(shortcut[1]);
-            button.setTextSize(12);
-            button.setTextColor(0xFFEEF3FF);
-            button.setGravity(Gravity.CENTER);
-            button.setMinWidth((int) (80 * dp));
-            button.setPadding((int) (8 * dp), (int) (10 * dp), (int) (8 * dp), (int) (8 * dp));
-            button.setCompoundDrawablePadding((int) (4 * dp));
-            button.setCompoundDrawablesWithIntrinsicBounds(0, icons[i], 0, 0);
-            TypedValue ripple = new TypedValue();
-            getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
-            button.setBackgroundResource(ripple.resourceId);
-            button.setOnClickListener(v -> openPage(shortcut));
-            buttons.addView(button);
-        }
-        HorizontalScrollView strip = new HorizontalScrollView(this);
-        strip.addView(buttons);
-        strip.setBackgroundColor(0xFF0D1526);
+        BottomNavigationView nav = new BottomNavigationView(this);
+        // مفتاح الصفحة في SHORTCUTS لكل عنصر في الشريط السفلي
+        final String[] keys = {"home", "wifi24", "wifi5", "block", "info"};
+        final String[] titles = {"الرئيسية", "واي فاي 2.4", "واي فاي 5", "حظر", "معلومات"};
+        final int[] icons = {R.drawable.ic_home, R.drawable.ic_wifi, R.drawable.ic_wifi5,
+                R.drawable.ic_block, R.drawable.ic_info};
+        for (int i = 0; i < keys.length; i++) nav.getMenu().add(0, i, i, titles[i]).setIcon(icons[i]);
+        nav.setLabelVisibilityMode(NavigationBarView.LABEL_VISIBILITY_LABELED);
+        nav.setOnItemSelectedListener(item -> {
+            for (String[] shortcut : SHORTCUTS)
+                if (shortcut[0].equals(keys[item.getItemId()])) openPage(shortcut);
+            return true;
+        });
         LinearLayout screen = new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
         screen.addView(root, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        screen.addView(strip);
+        screen.addView(nav);
         dashboard = new WebView(this);
         dashboard.getSettings().setTextZoom(100);
         // للملف المحلي فقط: لعرض الأرقام المقروءة من الراوتر
