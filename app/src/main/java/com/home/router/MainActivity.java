@@ -10,6 +10,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.provider.Settings;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -22,11 +24,11 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -108,14 +110,29 @@ public class MainActivity extends Activity {
         root.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout buttons = new LinearLayout(this);
-        for (String[] shortcut : SHORTCUTS) {
-            Button button = new Button(this);
+        final int[] icons = {R.drawable.ic_home, R.drawable.ic_wifi, R.drawable.ic_wifi5, R.drawable.ic_block,
+                R.drawable.ic_shield, R.drawable.ic_manage, R.drawable.ic_info};
+        float dp = getResources().getDisplayMetrics().density;
+        for (int i = 0; i < SHORTCUTS.length; i++) {
+            final String[] shortcut = SHORTCUTS[i];
+            TextView button = new TextView(this);
             button.setText(shortcut[0]);
+            button.setTextSize(12);
+            button.setTextColor(0xFFEEF3FF);
+            button.setGravity(Gravity.CENTER);
+            button.setMinWidth((int) (80 * dp));
+            button.setPadding((int) (8 * dp), (int) (10 * dp), (int) (8 * dp), (int) (8 * dp));
+            button.setCompoundDrawablePadding((int) (4 * dp));
+            button.setCompoundDrawablesWithIntrinsicBounds(0, icons[i], 0, 0);
+            TypedValue ripple = new TypedValue();
+            getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
+            button.setBackgroundResource(ripple.resourceId);
             button.setOnClickListener(v -> openPage(shortcut));
             buttons.addView(button);
         }
         HorizontalScrollView strip = new HorizontalScrollView(this);
         strip.addView(buttons);
+        strip.setBackgroundColor(0xFF0D1526);
         LinearLayout screen = new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
         screen.addView(root, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
