@@ -3,9 +3,6 @@ package com.home.router;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.net.http.SslError;
@@ -32,7 +29,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
-import org.json.JSONTokener;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -44,16 +40,21 @@ public class MainActivity extends Activity {
     private static final String START = "file:///android_asset/start.html";
     private static final String OFFLINE = "file:///android_asset/offline.html";
     private WebView web;
+    private WebView dashboard;
+    private String[] pending;
 
-    // اسم الزر ثم معرّفات عناصر القائمة في صفحة الراوتر بالترتيب
+    // مفتاح الصفحة، اسم الزر، ثم معرّفات عناصر القائمة في صفحة الراوتر
     private static final String[][] SHORTCUTS = {
-            {"الرئيسية", "MainPage"},
-            {"واي فاي 2.4", "addconfig", "wlanconfig", "wlan2basic"},
-            {"واي فاي 5", "addconfig", "wlanconfig", "wlan5basic"},
-            {"حظر جهاز", "addconfig", "securityconfig", "wlanmacfilter"},
-            {"رقابة أبوية", "addconfig", "securityconfig", "parentalctrl"},
-            {"إدارة الجهاز", "addconfig", "maintaininfo", "fireware"},
-            {"معلومات", "Systeminfo", "deviceinfo"},
+            {"home", "الرئيسية"},
+            {"wifi24", "واي فاي 2.4", "addconfig", "wlanconfig", "wlan2basic"},
+            {"wifi5", "واي فاي 5", "addconfig", "wlanconfig", "wlan5basic"},
+            {"block", "حظر جهاز", "addconfig", "securityconfig", "wlanmacfilter"},
+            {"parental", "رقابة أبوية", "addconfig", "securityconfig", "parentalctrl"},
+            {"manage", "إدارة الجهاز", "addconfig", "maintaininfo", "fireware"},
+            {"info", "معلومات", "Systeminfo", "deviceinfo"},
+            {"line", "الخط", "Systeminfo", "waninfo"},
+            {"devices", "الأجهزة", "MainPage"},
+            {"dns", "DNS", "addconfig", "application", "dnsconfiguration"},
     };
 
     @Override
@@ -86,6 +87,16 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageFinished(WebView v, String url) {
+                // بعد تسجيل الدخول نفتح الصفحة التي طلبها المستخدم
+                if (pending != null && url.contains("/index.asp")) {
+                    final String[] wanted = pending;
+                    pending = null;
+                    v.postDelayed(() -> openPage(wanted), 1500);
+                }
+            }
+
+            @Override
             public void onReceivedSslError(WebView v, SslErrorHandler handler, SslError error) {
                 // شهادة الراوتر غالبا ذاتية التوقيع: نسأل المستخدم، ولعنوان الراوتر فقط
                 if (!HOST.equals(Uri.parse(error.getUrl()).getHost())) {
@@ -113,10 +124,10 @@ public class MainActivity extends Activity {
         final int[] icons = {R.drawable.ic_home, R.drawable.ic_wifi, R.drawable.ic_wifi5, R.drawable.ic_block,
                 R.drawable.ic_shield, R.drawable.ic_manage, R.drawable.ic_info};
         float dp = getResources().getDisplayMetrics().density;
-        for (int i = 0; i < SHORTCUTS.length; i++) {
+        for (int i = 0; i < icons.length; i++) {
             final String[] shortcut = SHORTCUTS[i];
             TextView button = new TextView(this);
-            button.setText(shortcut[0]);
+            button.setText(shortcut[1]);
             button.setTextSize(12);
             button.setTextColor(0xFFEEF3FF);
             button.setGravity(Gravity.CENTER);
@@ -137,47 +148,62 @@ public class MainActivity extends Activity {
         screen.setOrientation(LinearLayout.VERTICAL);
         screen.addView(root, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         screen.addView(strip);
-        setContentView(screen);
-        web.loadUrl(START);
+        dashboard = new WebView(this);
+        dashboard.getSettings().setTextZoom(100);
+        dashboard.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                String key = r.getUrl().getLastPathSegment();
+                for (String[] shortcut : SHORTCUTS)
+                    if (shortcut[0].equals(key)) openPage(shortcut);
+                return true;
+            }
+        });
+        dashboard.loadUrl(START);
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(screen);
+        frame.addView(dashboard);
+        setContentView(frame);
+        web.loadUrl(HOME);
     }
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         menu.add(0, 1, 0, "الرئيسية");
         menu.add(0, 2, 1, "تحديث");
-        menu.add(0, 3, 2, "معلومات الصفحة");
-        menu.add(0, 4, 3, "إعدادات الواي فاي");
-        menu.add(0, 6, 4, "نسخ هيكل الصفحة");
+        menu.add(0, 4, 2, "إعدادات الواي فاي");
         return true;
     }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == 1) web.loadUrl(HOME);
+        if (item.getItemId() == 1) dashboard.setVisibility(View.VISIBLE);
         else if (item.getItemId() == 2) web.reload();
-        else if (item.getItemId() == 4) open(new Intent(Settings.ACTION_WIFI_SETTINGS));
-        else if (item.getItemId() == 6) copyStructure();
-        else new AlertDialog.Builder(this)
-                .setMessage(web.getUrl() + "\n" + web.getTitle())
-                .setPositiveButton("تم", null)
-                .show();
+        else open(new Intent(Settings.ACTION_WIFI_SETTINGS));
         return true;
     }
 
     private void openPage(String[] shortcut) {
+        if (shortcut[0].equals("home")) {
+            dashboard.setVisibility(View.VISIBLE);
+            return;
+        }
+        dashboard.setVisibility(View.GONE);
         String url = web.getUrl();
         if (url == null || !HOST.equals(Uri.parse(url).getHost())) {
+            pending = shortcut;
             web.loadUrl(HOME);
-            Toast.makeText(this, "سجل الدخول ثم اضغط الزر مرة أخرى", Toast.LENGTH_LONG).show();
             return;
         }
         JSONArray ids = new JSONArray();
-        for (int i = 1; i < shortcut.length; i++) ids.put(shortcut[i]);
+        for (int i = 2; i < shortcut.length; i++) ids.put(shortcut[i]);
         String js = readAsset("nav.js");
         if (js == null) return;
         web.evaluateJavascript(js.trim() + "(" + ids + ")", result -> {
-            if (!"true".equals(result))
-                Toast.makeText(this, "سجل الدخول إلى الراوتر أولا", Toast.LENGTH_LONG).show();
+            if (!"true".equals(result)) {
+                pending = shortcut;
+                Toast.makeText(this, "سجل الدخول وسنفتح الصفحة", Toast.LENGTH_LONG).show();
+            }
         });
     }
 
@@ -186,29 +212,6 @@ public class MainActivity extends Activity {
             return new Scanner(in, StandardCharsets.UTF_8.name()).useDelimiter("\\A").next();
         } catch (Exception e) {
             return null;
-        }
-    }
-
-    private void copyStructure() {
-        String url = web.getUrl();
-        if (url == null || !HOST.equals(Uri.parse(url).getHost())) {
-            Toast.makeText(this, "افتح صفحة الراوتر أولا", Toast.LENGTH_LONG).show();
-            return;
-        }
-        try (InputStream in = getAssets().open("inspect.js")) {
-            String js = new Scanner(in, StandardCharsets.UTF_8.name()).useDelimiter("\\A").next();
-            web.evaluateJavascript(js, result -> {
-                try {
-                    String text = String.valueOf(new JSONTokener(result).nextValue());
-                    ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                    clipboard.setPrimaryClip(ClipData.newPlainText("router", text));
-                    Toast.makeText(this, "تم النسخ. الصقه في المحادثة", Toast.LENGTH_LONG).show();
-                } catch (Exception e) {
-                    Toast.makeText(this, "تعذر النسخ", Toast.LENGTH_LONG).show();
-                }
-            });
-        } catch (Exception e) {
-            Toast.makeText(this, "تعذر النسخ", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -222,8 +225,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        String url = web.getUrl();
-        if (web.canGoBack() && (url == null || !url.startsWith("file:"))) web.goBack();
-        else super.onBackPressed();
+        if (dashboard.getVisibility() == View.VISIBLE) super.onBackPressed();
+        else dashboard.setVisibility(View.VISIBLE);
     }
 }
