@@ -3,6 +3,9 @@ package com.home.router;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.net.http.SslError;
@@ -21,6 +24,13 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
+import android.widget.Toast;
+
+import org.json.JSONTokener;
+
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Scanner;
 
 public class MainActivity extends Activity {
     private static final String HOST = "192.168.100.1";
@@ -90,6 +100,7 @@ public class MainActivity extends Activity {
         menu.add(0, 2, 1, "تحديث");
         menu.add(0, 3, 2, "معلومات الصفحة");
         menu.add(0, 4, 3, "إعدادات الواي فاي");
+        menu.add(0, 6, 4, "نسخ هيكل الصفحة");
         return true;
     }
 
@@ -98,11 +109,35 @@ public class MainActivity extends Activity {
         if (item.getItemId() == 1) web.loadUrl(HOME);
         else if (item.getItemId() == 2) web.reload();
         else if (item.getItemId() == 4) open(new Intent(Settings.ACTION_WIFI_SETTINGS));
+        else if (item.getItemId() == 6) copyStructure();
         else new AlertDialog.Builder(this)
                 .setMessage(web.getUrl() + "\n" + web.getTitle())
                 .setPositiveButton("تم", null)
                 .show();
         return true;
+    }
+
+    private void copyStructure() {
+        String url = web.getUrl();
+        if (url == null || !HOST.equals(Uri.parse(url).getHost())) {
+            Toast.makeText(this, "افتح صفحة الراوتر أولا", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try (InputStream in = getAssets().open("inspect.js")) {
+            String js = new Scanner(in, StandardCharsets.UTF_8.name()).useDelimiter("\\A").next();
+            web.evaluateJavascript(js, result -> {
+                try {
+                    String text = String.valueOf(new JSONTokener(result).nextValue());
+                    ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    clipboard.setPrimaryClip(ClipData.newPlainText("router", text));
+                    Toast.makeText(this, "تم النسخ. الصقه في المحادثة", Toast.LENGTH_LONG).show();
+                } catch (Exception e) {
+                    Toast.makeText(this, "تعذر النسخ", Toast.LENGTH_LONG).show();
+                }
+            });
+        } catch (Exception e) {
+            Toast.makeText(this, "تعذر النسخ", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void open(Intent intent) {
